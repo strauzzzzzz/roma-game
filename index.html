@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>РОМА И КОРИДОРЫ — самая понятная игра в мире</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #12072b; color: #fff;
+    font-family: "Comic Sans MS", "Comic Sans", "Segoe UI", sans-serif; user-select: none; }
+  #app { display: flex; height: 100vh; }
+
+  /* ---------- КАРТА ---------- */
+  #mapPanel { width: 48vw; min-width: 320px; display: flex; flex-direction: column;
+    background: #1d0d45; border-right: 8px solid #ffd400; box-shadow: 8px 0 30px rgba(255,212,0,.35); }
+  .panelTitle { font-size: 30px; font-weight: bold; text-align: center; padding: 10px 6px 4px;
+    color: #ffd400; text-shadow: 3px 3px 0 #ff2d55; }
+  .panelTitle small { display: block; font-size: 16px; color: #fff; text-shadow: none; opacity: .85; }
+  #mini { flex: 1; width: 100%; min-height: 0; display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; padding: 8px 10px 12px;
+    font-size: 17px; background: #12072b; border-top: 4px dashed #ffd400; }
+  .legend span b { display: inline-block; width: 20px; height: 20px; border-radius: 50%; vertical-align: middle;
+    margin-right: 5px; border: 3px solid #fff; }
+
+  /* ---------- ИГРА ---------- */
+  #gamePanel { flex: 1; position: relative; min-width: 0; }
+  #game { width: 100%; height: 100%; display: block; }
+  #topbar { position: absolute; top: 12px; left: 12px; right: 270px; display: flex; flex-direction: column; gap: 8px;
+    align-items: flex-start; pointer-events: none; }
+  .objective { background: #ffd400; color: #12072b; font-size: 22px; font-weight: bold; padding: 8px 18px;
+    border-radius: 18px; border: 5px solid #12072b; box-shadow: 0 0 0 5px #ff2d55, 0 0 26px #ffd400; }
+  .objective small { display: block; font-size: 15px; font-weight: normal; }
+  .objective .lvl { font-size: 15px; color: #ff2d55; }
+  .stats { background: rgba(18,7,43,.85); border: 3px solid #00e5ff; border-radius: 14px; padding: 6px 12px;
+    font-size: 15px; line-height: 1.45; }
+  #helpBtn { position: absolute; top: 16px; right: 26px; pointer-events: auto; font-size: 24px; }
+  #voiceBtn { position: absolute; top: 96px; right: 26px; font-size: 16px; padding: 8px 14px; }
+  #menuBtn { position: absolute; top: 146px; right: 26px; font-size: 16px; padding: 8px 14px; background: #fff; }
+  #autoBadge { position: absolute; top: 200px; left: 50%; transform: translateX(-50%); display: none; white-space: nowrap;
+    background: #00e5ff; color: #12072b; font-weight: bold; font-size: 20px; padding: 8px 20px; border-radius: 999px;
+    border: 4px solid #12072b; }
+
+  #controls { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #controls .cap { font-size: 17px; font-weight: bold; background: rgba(18,7,43,.85); padding: 4px 14px; border-radius: 12px;
+    margin-bottom: 10px; border: 3px solid #ffd400; white-space: nowrap; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 80px); grid-template-rows: 80px 80px; gap: 10px; justify-content: center; }
+  .pad { position: relative; border-radius: 50%; background: #fff; color: #12072b; font-size: 42px; font-weight: bold;
+    border: 6px solid #ffd400; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; box-shadow: 0 0 18px #ffd400; touch-action: none; line-height: 1; }
+  .pad small { font-size: 12px; }
+  .pad.up { grid-column: 2; grid-row: 1; } .pad.left { grid-column: 1; grid-row: 2; }
+  .pad.down { grid-column: 2; grid-row: 2; } .pad.right { grid-column: 3; grid-row: 2; }
+  .pad.on { background: #00e676; transform: scale(.92); }
+  .pad.suggest { box-shadow: 0 0 0 6px #00e676, 0 0 40px #00e676; }
+  .pad.suggest::before { content: "ЖМИ!"; position: absolute; top: -26px; font-size: 16px; color: #00e676;
+    text-shadow: 2px 2px 0 #000; animation: bob .7s infinite; }
+
+  #nag { position: absolute; left: 50%; top: 30%; max-width: 560px; width: 80%; transform: translate(-50%,-50%); display: none;
+    text-align: center; background: #ff2d55; color: #fff; font-size: 36px; font-weight: bold; padding: 20px 30px; border-radius: 30px;
+    border: 6px solid #fff; box-shadow: 0 0 0 10px #ffd400, 0 0 80px #ff2d55; pointer-events: none; animation: shake .5s infinite; }
+  #nag small { display: block; font-size: 19px; }
+  #backWarn { position: absolute; left: 50%; top: 26%; transform: translateX(-50%); display: none; background: #ff6d00;
+    color: #fff; font-weight: bold; font-size: 26px; padding: 12px 24px; border-radius: 20px; border: 5px solid #fff;
+    text-align: center; pointer-events: none; animation: shake .4s infinite; width: max-content; max-width: 90%; }
+  #backWarn small { font-size: 17px; }
+  #bigBanner { position: absolute; left: 0; right: 0; margin: 0 auto; top: 34%; display: none; text-align: center;
+    background: #12072b; color: #ffd400; font-size: 40px; font-weight: bold; padding: 24px 34px; border-radius: 26px;
+    border: 6px solid #ffd400; box-shadow: 0 0 60px #ffd400; pointer-events: none; width: max-content; max-width: 90%; animation: pop .3s; }
+  #bigBanner small { display: block; font-size: 20px; color: #fff; }
+
+  #toasts { position: absolute; left: 50%; top: 230px; transform: translateX(-50%); display: flex; flex-direction: column;
+    gap: 8px; align-items: center; pointer-events: none; width: 90%; }
+  .toast { background: #fff; color: #12072b; font-weight: bold; font-size: 20px; padding: 9px 20px; border-radius: 16px;
+    border: 4px solid #12072b; box-shadow: 0 0 0 4px #ffd400; animation: pop .25s ease-out; text-align: center; }
+  .toast.ach { background: #ffd400; }
+  .toast.wall { background: #ff2d55; color: #fff; }
+  .toast.bonus { background: #00e5ff; }
+
+  /* ---------- ОКНА ---------- */
+  #overlay { position: fixed; inset: 0; background: rgba(10,0,30,.84); display: flex; align-items: center;
+    justify-content: center; z-index: 50; }
+  .card { background: #fff; color: #12072b; border-radius: 30px; padding: 26px 40px; max-width: 900px; width: 94vw;
+    max-height: 94vh; overflow: auto; text-align: center; border: 8px solid #ffd400;
+    box-shadow: 0 0 0 8px #ff2d55, 0 0 70px #ffd400; animation: pop .3s ease-out; }
+  .card h1 { font-size: 44px; margin: 4px 0 12px; color: #ff2d55; text-shadow: 3px 3px 0 #ffd400; }
+  .card h2 { font-size: 26px; margin: 4px 0; }
+  .card p { font-size: 23px; margin: 10px 0; }
+  .card .big { font-size: 32px; font-weight: bold; }
+  .card .tiny { font-size: 16px; opacity: .7; }
+  .card ul { text-align: left; font-size: 23px; line-height: 1.55; list-style: none; padding: 0; margin: 10px auto; max-width: 740px; }
+  .card ul li { padding: 4px 10px; border-radius: 12px; }
+  .card ul li:nth-child(odd) { background: #fff6c9; }
+  .warn { background: #12072b; color: #ffd400; padding: 10px; border-radius: 14px; font-weight: bold; }
+
+  .btn { font-family: inherit; font-size: 28px; font-weight: bold; padding: 16px 38px; border-radius: 999px;
+    background: #00e676; color: #12072b; border: 5px solid #12072b; cursor: pointer; position: relative; margin: 20px 14px 8px; }
+  .btn:hover { filter: brightness(1.1); transform: scale(1.04); }
+  .btn:disabled { opacity: .5; }
+  .btn.red { background: #ff2d55; color: #fff; }
+  .btn.small { font-size: 18px; padding: 8px 18px; margin: 8px; }
+  .btn.locked { background: #ccc; color: #777; text-decoration: line-through; }
+  .circled::after { content: ""; position: absolute; inset: -16px -20px; border: 6px solid #ff2d55; border-radius: 50%;
+    animation: ring 1s ease-in-out infinite; pointer-events: none; }
+  .pointer { color: #ff2d55; font-weight: bold; font-size: 22px; animation: bob .9s infinite; margin-top: 6px; }
+  .diffs { display: flex; flex-wrap: wrap; justify-content: center; }
+  .diffs .btn { font-size: 24px; }
+  #diffMsg, #lvlMsg { min-height: 36px; color: #ff2d55; font-weight: bold; font-size: 22px; }
+
+  .levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 16px 0; }
+  .lvlBtn { font-family: inherit; border: 5px solid #12072b; border-radius: 22px; padding: 14px 8px; cursor: pointer; background: #fff6c9;
+    font-size: 20px; font-weight: bold; position: relative; color: #12072b; }
+  .lvlBtn .n { font-size: 40px; display: block; }
+  .lvlBtn.done { background: #b9f6ca; }
+  .lvlBtn.next { background: #ffd400; }
+  .lvlBtn.lock { background: #ddd; color: #888; }
+  .lvlBtn.next::after { content: ""; position: absolute; inset: -12px; border: 6px solid #ff2d55; border-radius: 50%;
+    animation: ring 1s ease-in-out infinite; pointer-events: none; }
+
+  .kbd { display: inline-grid; grid-template-columns: repeat(3, 110px); grid-template-rows: 110px 110px; gap: 14px; margin: 26px 0 10px; }
+  .key { position: relative; border-radius: 22px; background: #f3f3f3; border: 6px solid #12072b; font-size: 60px; font-weight: bold;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 8px 0 #12072b; }
+  .key.k-up { grid-column: 2; grid-row: 1; } .key.k-left { grid-column: 1; grid-row: 2; }
+  .key.k-down { grid-column: 2; grid-row: 2; } .key.k-right { grid-column: 3; grid-row: 2; }
+  .key.all { background: #fff6c9; }
+  .key.all::after, .key.target::after { content: ""; position: absolute; inset: -18px; border: 6px solid #ff2d55; border-radius: 50%;
+    animation: ring 1s ease-in-out infinite; pointer-events: none; }
+  .key.target { background: #ffd400; box-shadow: 0 8px 0 #12072b, 0 0 40px #ffd400; }
+  .key.target::before { content: "👇 ВОТ ЭТА"; position: absolute; top: -58px; font-size: 22px; white-space: nowrap; color: #ff2d55;
+    animation: bob .8s infinite; }
+  .key.dim { opacity: .35; }
+  .key.good { background: #00e676; }
+  #practiceMsg { min-height: 70px; font-size: 28px; font-weight: bold; }
+  .ok { color: #00a152; } .bad { color: #ff2d55; }
+
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .answers .btn { font-size: 22px; margin: 8px; }
+  #examMsg { min-height: 64px; font-size: 23px; font-weight: bold; }
+
+  .cert { border: 6px double #b8860b; background: #fffbe6; border-radius: 16px; padding: 16px; font-size: 21px; line-height: 1.55; margin: 10px 0; }
+  .cert .title { font-size: 32px; letter-spacing: 6px; color: #b8860b; font-weight: bold; }
+  .countdown { font-size: 150px; font-weight: bold; color: #ff2d55; text-shadow: 6px 6px 0 #ffd400; line-height: 1.1; }
+  .loadbar { height: 46px; border: 5px solid #12072b; border-radius: 999px; overflow: hidden; margin: 18px 0; background: #eee; }
+  .loadbar div { height: 100%; width: 0; background: repeating-linear-gradient(45deg, #00e676 0 20px, #00c853 20px 40px); }
+  #loadTxt { font-size: 24px; font-weight: bold; min-height: 34px; }
+
+  .confetti { position: fixed; top: -60px; font-size: 40px; z-index: 100; pointer-events: none; animation: fall linear forwards; }
+
+  @media (max-width: 1100px) {
+    #mapPanel { width: 44vw; min-width: 0; }
+    .panelTitle { font-size: 22px; } .panelTitle small { font-size: 12px; }
+    .legend { font-size: 13px; }
+    #topbar { right: 150px; }
+    .objective { font-size: 15px; padding: 6px 10px; } .objective small, .objective .lvl { font-size: 12px; }
+    .stats { font-size: 12px; }
+    #helpBtn { font-size: 15px; right: 14px; } #voiceBtn, #menuBtn { font-size: 13px; right: 14px; }
+    #voiceBtn { top: 70px; } #menuBtn { top: 112px; }
+    #controls .cap { white-space: normal; font-size: 13px; width: 260px; margin: 0 auto 8px; }
+    .dpad { grid-template-columns: repeat(3, 60px); grid-template-rows: 60px 60px; }
+    .pad { font-size: 30px; } .pad small { font-size: 9px; }
+    #nag { font-size: 24px; } #nag small { font-size: 14px; }
+    #bigBanner { font-size: 26px; } #bigBanner small { font-size: 15px; }
+    #backWarn { font-size: 18px; } .toast { font-size: 15px; } #toasts { top: 200px; }
+  }
+  @keyframes ring { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.08); opacity: .55; } }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes shake { 0%,100% { margin-left: 0; } 25% { margin-left: -6px; } 75% { margin-left: 6px; } }
+  @keyframes fall { to { transform: translateY(115vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="mapPanel">
+    <div class="panelTitle">🗺️ КАРТА <small>(огромная, как ты и просил. Не благодари.)</small></div>
+    <canvas id="mini"></canvas>
+    <div class="legend">
+      <span><b style="background:#2979ff"></b>это ТЫ</span>
+      <span><b style="background:#ff1744"></b>ТУДА ИДТИ</span>
+      <span><b style="background:#ff9100"></b>ДОРОГА (стрелочки)</span>
+      <span><b style="background:#00e5ff"></b>бонус (не обязательно)</span>
+      <span><b style="background:#2a1452"></b>СТЕНА</span>
+    </div>
+  </section>
+  <section id="gamePanel">
+    <canvas id="game"></canvas>
+    <div id="topbar">
+      <div class="objective" id="objective">…</div>
+      <div class="stats" id="stats">…</div>
+    </div>
+    <button class="btn red small circled" id="helpBtn">❓ Я НЕ ПОНЯЛ</button>
+    <button class="btn small" id="voiceBtn">🔇 Озвучка: выкл</button>
+    <button class="btn small" id="menuBtn">📋 Уровни</button>
+    <div id="autoBadge">🤖 АВТОПИЛОТ: игра играет за тебя. Просто смотри.</div>
+    <div id="backWarn"></div>
+    <div id="bigBanner"></div>
+    <div id="toasts"></div>
+    <div id="nag"></div>
+    <div id="controls">
+      <div class="cap">👇 ЭТО УПРАВЛЕНИЕ. Стрелки на клавиатуре (или тыкай сюда мышкой) 👇</div>
+      <div class="dpad">
+        <div class="pad up" data-d="up">↑<small>ВВЕРХ</small></div>
+        <div class="pad left" data-d="left">←<small>ВЛЕВО</small></div>
+        <div class="pad down" data-d="down">↓<small>ВНИЗ</small></div>
+        <div class="pad right" data-d="right">→<small>ВПРАВО</small></div>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="overlay"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const overlay = $('#overlay');
+const rand = a => a[Math.floor(Math.random() * a.length)];
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* =================== СОХРАНЕНИЕ =================== */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('roma_' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('roma_' + k, JSON.stringify(v)); } catch {} },
+};
+
+/* =================== ОЗВУЧКА =================== */
+let voiceOn = false;
+function say(text) {
+  if (!voiceOn || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/[^\p{L}\p{N}\s.,!?—-]/gu, ' '));
+  u.lang = 'ru-RU'; u.rate = 0.8; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+function setVoice(on) {
+  voiceOn = on;
+  $('#voiceBtn').textContent = on ? '🔊 Озвучка: вкл' : '🔇 Озвучка: выкл';
+  if (on) say('Озвучка включена. Теперь можно не читать.');
+  else if (window.speechSynthesis) speechSynthesis.cancel();
+}
+$('#voiceBtn').onclick = () => setVoice(!voiceOn);
+
+/* =================== УРОВНИ =================== */
+// main — главный путь (центр коридора, клетки). decoys — тупики-ответвления. rooms — комнаты.
+const LEVELS = [
+  {
+    name: 'Коридор', sub: 'Просто коридор. Один. Прямой. Ну почти прямой.', stars: 1,
+    news: ['🆕 Ничего нового. Это первый уровень.', '🧭 Развилок нет. Вообще. Ни одной.'],
+    GW: 42, GH: 30,
+    main: [[5,3],[20,3],[20,12],[6,12],[6,22],[28,22],[28,5],[38,5],[38,26]],
+    decoys: [[[2,3],[5,3]]], rooms: [[[37,25],[39,26]]],
+    items: [
+      { at: [6,12], name: 'КЛЮЧ', emoji: '🔑', msg: '🔑 КЛЮЧ! Он ни от чего не открывает. Просто ключ. Но ты молодец.' },
+      { at: [28,22], name: 'ПИРОЖОК', emoji: '🥟', msg: '🥟 ПИРОЖОК! Съеден автоматически. +100 к уверенности в себе.' },
+      { at: [38,26], name: 'КУБОК', emoji: '🏆', msg: '' },
+    ],
+    bonus: [],
+    notes: [[[2,3], '⛔ ТУПИК. Тут ничего нет.'], [[11,3], 'Ты идёшь правильно 👍'], [[20,8], 'Всё ещё правильно 👍👍'],
+      [[13,12], 'Не сворачивай (тут и некуда)'], [[6,17], 'Ты великолепен'], [[17,22], 'Половина пути! Наверное.'],
+      [[28,14], 'Если устал — отдохни. Но лучше не надо.'], [[38,15], 'Почти пришёл (честно)']],
+    triggers: [],
+  },
+  {
+    name: 'Развилка', sub: 'Тут есть развилка. ОДНА. Ладно, две.', stars: 1,
+    news: ['🆕 <b>РАЗВИЛКА</b> — это когда коридор делится на два.', '🗺️ Не паникуй: стрелочки и карта покажут, куда идти.',
+      '🚫 Второй путь — <b>тупик</b>. Там ничего нет. (Почти ничего.)'],
+    GW: 36, GH: 20,
+    main: [[3,4],[16,4],[16,15],[32,15],[32,8]],
+    decoys: [[[16,4],[28,4]], [[24,15],[24,9]]], rooms: [],
+    items: [
+      { at: [16,15], name: 'КОМПАС', emoji: '🧭', msg: '🧭 КОМПАС! Показывает на север. Север нам не нужен. Но красиво.' },
+      { at: [32,15], name: 'БАНАН', emoji: '🍌', msg: '🍌 БАНАН! Просто банан. Не поскользнись.' },
+      { at: [32,8], name: 'КУБОК ПОМЕНЬШЕ', emoji: '🏆', msg: '' },
+    ],
+    bonus: [{ at: [28,4], name: 'НОСОК', emoji: '🧦', msg: '🧦 БОНУС: Носок! Зачем он тут? Никто не знает. Второго нет.' }],
+    notes: [[[16,7], '↓ ТУДА'], [[20,4], '→ ТУПИК. Честно.'], [[25,4], 'Ну и зачем ты сюда пришёл?'],
+      [[24,11], 'Тупик №2. Карта говорила. Ты не слушал.'], [[8,4], 'Скоро развилка. Дыши.']],
+    triggers: [[[16,4], 1.6, '⚠️ РАЗВИЛКА! Не паникуй. Смотри на стрелочки. Они знают.'],
+      [[24,15], 1.6, '⚠️ Ещё одна развилка. Ты уже профи. Стрелочки — туда же, куда и всегда.']],
+  },
+  {
+    name: 'Лабиринт для самых маленьких', sub: 'Запутанно. Но карта всё равно ОГРОМНАЯ.', stars: 2,
+    news: ['🆕 <b>Много тупиков</b>. Прямо много.', '🔵 В тупиках бывают <b>бонусы</b> (голубые). Собирать НЕ обязательно.',
+      '🧠 Если вдруг запутался — <b>посмотри налево</b>. Там карта. Огромная. Со стрелочками.'],
+    GW: 40, GH: 30,
+    main: [[3,3],[12,3],[12,10],[4,10],[4,20],[14,20],[14,26],[26,26],[26,14],[36,14],[36,4]],
+    decoys: [[[12,3],[22,3]], [[22,3],[22,8]], [[4,15],[10,15]], [[20,26],[20,16]], [[36,9],[30,9]]], rooms: [],
+    items: [
+      { at: [4,20], name: 'НИТКА АРИАДНЫ', emoji: '🧶', msg: '🧶 НИТКА АРИАДНЫ! Чтобы не заблудиться. Хотя у тебя карта на полэкрана.' },
+      { at: [26,26], name: 'ФОНАРИК', emoji: '🔦', msg: '🔦 ФОНАРИК! Пригодится на следующем уровне. Или нет. Батареек нет.' },
+      { at: [36,4], name: 'КУБОК', emoji: '🏆', msg: '' },
+    ],
+    bonus: [
+      { at: [22,8], name: 'КАРТА СОКРОВИЩ', emoji: '📜', msg: '📜 БОНУС: Карта сокровищ! Это та же карта, что слева. Поздравляем.' },
+      { at: [20,16], name: 'ЛОЖКА', emoji: '🥄', msg: '🥄 БОНУС: Ложка! Пирожка нет — его съели на первом уровне.' },
+    ],
+    notes: [[[7,3], 'Становится запутаннее…'], [[17,3], 'Тупик. Но с бонусом!'], [[9,15], 'Тут ничего. Совсем.'],
+      [[20,21], 'Ты зачем сюда пришёл? Карта же показывает!'], [[31,9], 'СЕКРЕТ: секрета нет.'], [[20,26], 'Правильно — направо →'],
+      [[31,14], 'Последний рывок 💪']],
+    triggers: [[[4,15], 1.6, '➡ Справа тупик. Не ходи. Ну или сходи, посмотри. Мы не обидимся.'],
+      [[12,3], 1.6, '🤔 Тут две дороги. Правильная — та, где СТРЕЛОЧКИ.']],
+  },
+  {
+    name: 'Темнота', sub: 'Свет выключили. Но стрелочки светятся. Мы же не звери.', stars: 2,
+    news: ['🆕 <b>ТЕМНО</b>. Видно только то, что рядом.', '✨ Стрелочки, цель и ты — <b>СВЕТЯТСЯ</b>.',
+      '🗺️ Карта слева — <b>НЕ ТЁМНАЯ</b>. Смотри на неё. Она огромная.'],
+    GW: 38, GH: 26, dark: true,
+    main: [[3,3],[34,3],[34,9],[4,9],[4,15],[34,15],[34,21],[4,21]],
+    decoys: [[[20,9],[20,11]], [[12,15],[12,17]], [[26,21],[26,23]]], rooms: [],
+    items: [
+      { at: [4,9], name: 'СВЕЧКА', emoji: '🕯️', msg: '🕯️ СВЕЧКА! Светлее не стало. Но атмосфера!' },
+      { at: [34,15], name: 'ОЧКИ', emoji: '👓', msg: '👓 ОЧКИ! Теперь ты видишь… так же, как раньше.' },
+      { at: [4,21], name: 'КУБОК', emoji: '🏆', msg: '' },
+    ],
+    bonus: [{ at: [12,17], name: 'БАТАРЕЙКА', emoji: '🔋', msg: '👻 БУ! Испугался? Это просто бонус: 🔋 Батарейка. Фонарик остался на прошлом уровне.' }],
+    notes: [[[20,11], 'Тут темно. И пусто.'], [[26,23], 'Здесь живёт темнота. Она добрая.'], [[18,3], 'Не бойся. Это просто темно.'],
+      [[18,9], 'Ты всё ещё молодец'], [[18,21], 'Свет в конце коридора! (это кубок)']],
+    triggers: [],
+    onStart() { banner('🌑 СВЕТ ВЫКЛЮЧИЛИ', 'Но стрелочки светятся. И карта слева. Мы же не звери.', 3200); },
+  },
+  {
+    name: 'Спираль', sub: 'Коридор, который закручивается. Как Рома на экзамене.', stars: 3,
+    news: ['🆕 <b>СПИРАЛЬ</b>. Идёшь по кругу, но к центру.', '⚠️ На этом уровне особое <b>управление</b>. Узнаешь сразу.',
+      '🗺️ Карта… да, всё та же. Огромная.'],
+    GW: 36, GH: 30,
+    main: [[3,3],[32,3],[32,26],[3,26],[3,8],[27,8],[27,21],[9,21],[9,13],[21,13]],
+    decoys: [[[15,13],[15,17]]], rooms: [[[20,12],[22,14]]],
+    items: [
+      { at: [3,26], name: 'РУЛЕТИК', emoji: '🍥', msg: '🍥 РУЛЕТИК! Спиральный, как этот уровень. Съеден.' },
+      { at: [27,21], name: 'ЗВЁЗДОЧКИ', emoji: '💫', msg: '💫 ЗВЁЗДОЧКИ В ГЛАЗАХ! Это от спирали. Пройдёт.' },
+      { at: [21,13], name: 'КУБОК', emoji: '🏆', msg: '' },
+    ],
+    bonus: [{ at: [15,17], name: 'ГОЛОВОКРУЖЕНИЕ', emoji: '🌀', msg: '🌀 БОНУС: Головокружение! Бесплатно. Без регистрации.' }],
+    notes: [[[17,3], 'Сейчас будет спираль. Держись.'], [[32,15], 'Голова ещё не кружится?'], [[17,26], 'Ты на полпути к центру. Или от центра.'],
+      [[3,17], 'Круг почёта 🏃'], [[17,8], 'Почти центр. Почти.'], [[27,15], 'Ещё чуть-чуть кругов'], [[9,17], 'Центр рядом!']],
+    triggers: [],
+    onStart() {
+      banner('⚠️ ВНИМАНИЕ!', 'На этом уровне управление ИНВЕРТИРОВАНО! ← это →, а ↑ это ↓ !!!', 2600);
+      setTimeout(() => { if (S.level === 4 && S.mode === 'play') banner('…ШУТКА 😄', 'Управление обычное. Мы бы с тобой так не поступили.', 2600); }, 2700);
+    },
+  },
+  {
+    name: 'БОСС', sub: 'Финальный уровень. Тут живёт Сложная Механика.', stars: 5,
+    news: ['🆕 <b>БОСС</b> 👹. Большой и страшный (нет).', '🗡️ Собери меч и щит, потом подойди к боссу.',
+      '💥 Чтобы победить босса — <b>просто подойди к нему</b>. Всё. Никаких комбо.'],
+    GW: 34, GH: 22, boss: true,
+    main: [[3,10],[10,10],[10,4],[20,4],[20,16],[28,16],[28,7]],
+    decoys: [[[10,10],[10,17]], [[20,10],[15,10]]], rooms: [[[26,6],[30,9]]],
+    items: [
+      { at: [10,4], name: 'МЕЧ', emoji: '🗡️', msg: '🗡️ МЕЧ! Деревянный. Для этого босса хватит.' },
+      { at: [20,16], name: 'ЩИТ', emoji: '🛡️', msg: '🛡️ ЩИТ! Картонный. Босс не кусается.' },
+      { at: [28,7], name: 'БОСС: СЛОЖНАЯ МЕХАНИКА', emoji: '👹', msg: '' },
+    ],
+    bonus: [{ at: [15,10], name: 'СОК', emoji: '🧃', msg: '🧃 БОНУС: Сок! Перед боссом надо попить. Это важно.' }],
+    notes: [[[5,10], 'Финальный уровень. Соберись.'], [[10,16], 'Ловушка! (шутка, просто тупик)'],
+      [[15,4], 'Ты вооружён и очень опасен'], [[24,16], 'Босс близко. Не бойся. Он сам боится.']],
+    triggers: [[[28,14], 2, '👹 БОСС: «Я ОЧЕНЬ СЛОЖНЫЙ! Ты меня не поймёшь!»']],
+  },
+];
+const BOSS_LINES = ['Я ОЧЕНЬ СЛОЖНЫЙ! 😈', 'Сейчас как запутаю!', 'У меня целый 1 HP!', 'Не подходи! Я непонятный!', 'Может, договоримся?', 'Ой. Ой-ой.'];
+
+const T = 64;
+let L, GW, GH, grid, P, NOTES, distF, distPlain, distTo = null;
+const tc = ([x, y]) => ({ x: (x + .5) * T, y: (y + .5) * T });
+function carve(a, b) {
+  const x0 = Math.min(a[0], b[0]) - 1, x1 = Math.max(a[0], b[0]) + 1;
+  const y0 = Math.min(a[1], b[1]) - 1, y1 = Math.max(a[1], b[1]) + 1;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+    if (x >= 0 && y >= 0 && x < GW && y < GH) grid[y][x] = 1;
+}
+function buildLevel(i) {
+  L = LEVELS[i]; GW = L.GW; GH = L.GH;
+  grid = Array.from({ length: GH }, () => new Uint8Array(GW));
+  for (let k = 0; k < L.main.length - 1; k++) carve(L.main[k], L.main[k + 1]);
+  L.decoys.forEach(([a, b]) => carve(a, b));
+  L.rooms.forEach(([a, b]) => carve(a, b));
+  P = L.main.map(tc);
+  NOTES = L.notes.map(([at, t]) => ({ ...tc(at), t }));
+  distTo = null;
+}
+function isFloor(x, y) { return x >= 0 && y >= 0 && x < GW && y < GH && grid[y][x] === 1; }
+function isWall(px, py) { return !isFloor(Math.floor(px / T), Math.floor(py / T)); }
+function blocked(x, y, r) {
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (isWall(x + Math.cos(a) * r, y + Math.sin(a) * r)) return true; }
+  return false;
+}
+
+/* ---- поиск пути: поле расстояний от цели (держится середины коридора) ---- */
+function computeField(target) {
+  const n = GW * GH, dist = new Float32Array(n).fill(Infinity), done = new Uint8Array(n);
+  const cost = new Float32Array(n);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    let near = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!isFloor(x + dx, y + dy)) near = true;
+    cost[y * GW + x] = near ? 4 : 1;
+  }
+  const s = target[1] * GW + target[0]; dist[s] = 0;
+  const open = [s];
+  while (open.length) {
+    let bi = 0; for (let i = 1; i < open.length; i++) if (dist[open[i]] < dist[open[bi]]) bi = i;
+    const c = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+    if (done[c]) continue; done[c] = 1;
+    const cx = c % GW, cy = (c / GW) | 0;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!isFloor(nx, ny)) continue;
+      const ni = ny * GW + nx, nd = dist[c] + cost[ni];
+      if (nd < dist[ni]) { dist[ni] = nd; open.push(ni); }
+    }
+  }
+  distF = dist; distTo = target;
+  // простое расстояние в клетках — чтобы понять, что Рома идёт не туда
+  const pl = new Float32Array(n).fill(Infinity), q = [s]; pl[s] = 0;
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], cx = c % GW, cy = (c / GW) | 0;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = cx + dx, ny = cy + dy, ni = ny * GW + nx;
+      if (isFloor(nx, ny) && pl[ni] === Infinity) { pl[ni] = pl[c] + 1; q.push(ni); }
+    }
+  }
+  distPlain = pl;
+}
+function tileOf(p) { return [Math.floor(p.x / T), Math.floor(p.y / T)]; }
+function dAt(p) { const [x, y] = tileOf(p); return isFloor(x, y) ? distPlain[y * GW + x] : Infinity; }
+function route(from) {
+  const tgt = tc(curItem().at);
+  let [x, y] = tileOf(from);
+  if (!isFloor(x, y)) return [from, tgt];
+  const pts = [{ x: from.x, y: from.y }];
+  let guard = 0;
+  while (distF[y * GW + x] > 0 && guard++ < 3000) {
+    let best = null, bd = distF[y * GW + x];
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (isFloor(nx, ny) && distF[ny * GW + nx] < bd) { bd = distF[ny * GW + nx]; best = [nx, ny]; }
+    }
+    if (!best) break;
+    [x, y] = best; pts.push(tc(best));
+  }
+  // убираем точки на прямой
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = out[out.length - 1], b = pts[i], c = pts[i + 1];
+    if (Math.abs((b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x)) > 1) out.push(b);
+  }
+  if (pts.length > 1) out.push(pts[pts.length - 1]);
+  return out;
+}
+
+const ARROW = { right: '→', left: '←', up: '↑', down: '↓' };
+const NAME = { right: 'ВПРАВО', left: 'ВЛЕВО', up: 'ВВЕРХ', down: 'ВНИЗ' };
+function dirOf(dx, dy) { return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
+
+/* =================== СОСТОЯНИЕ =================== */
+const S = {
+  mode: 'intro', level: 0, p: { x: 0, y: 0 }, cur: 0, time: 0, bumps: 0, helpLevel: 0, autopilot: false, usedAuto: false,
+  lastInput: 0, bumpCd: 0, keyCd: 0, bestD: Infinity, wrongShown: false, moved: false, gotBonus: new Set(), trig: new Set(),
+  route: [], bossDead: false,
+};
+const TOT = { time: 0, bumps: 0, helps: 0, bonus: 0, auto: false, levels: 0 };
+const ACH = new Set();
+const held = { up: false, down: false, left: false, right: false };
+const padHeld = { up: false, down: false, left: false, right: false };
+let now = 0, unlocked = store.get('unlocked', 1);
+const curItem = () => L.items[S.cur];
+
+function startLevel(i) {
+  buildLevel(i);
+  Object.assign(S, { level: i, p: tc(L.main[0]), cur: 0, time: 0, bumps: 0, helpLevel: 0, autopilot: false, usedAuto: false,
+    lastInput: now, bumpCd: 0, keyCd: 0, bestD: Infinity, wrongShown: false, moved: false, gotBonus: new Set(), trig: new Set(),
+    route: [], bossDead: false });
+  computeField(curItem().at);
+  S.bestD = dAt(S.p);
+  $('#autoBadge').style.display = 'none'; $('#bigBanner').style.display = 'none'; $('#toasts').innerHTML = '';
+}
+
+/* =================== ВВОД =================== */
+const KEYMAP = { ArrowRight: 'right', KeyD: 'right', ArrowLeft: 'left', KeyA: 'left',
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down' };
+const KEY_JOKES = {
+  Space: '🚫 Прыгать нельзя. Это коридор, а не батут.',
+  Enter: '🚫 Enter ничего не подтверждает. Подтверждать нечего.',
+  Escape: '🚪 Выхода нет. Есть только коридор. (Шутка. Есть кнопка «📋 Уровни».)',
+  KeyF: '🫡 F — отдать честь. Честь отдана. Теперь жми СТРЕЛКИ.',
+  KeyE: '🤚 E — взаимодействовать. Взаимодействовать не с чем. Просто подойди к точке.',
+  ShiftLeft: '🏃 Бег не нужен. Ты и так быстрый.', ShiftRight: '🏃 Бег не нужен. Ты и так быстрый.',
+  Tab: '🗺️ Tab — открыть карту. Карта уже открыта. Слева. ОГРОМНАЯ.',
+  KeyM: '🗺️ M — карта? Она СЛЕВА. На половину экрана. Посмотри налево.',
+  KeyI: '🎒 Инвентарь: всё, что нужно, ты уже несёшь. Это стрелки.',
+};
+addEventListener('keydown', e => {
+  const d = KEYMAP[e.code];
+  if (d || e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+  if (S.mode === 'practice') { if (!e.repeat) practiceKey(d, e.key); return; }
+  if (d) { held[d] = true; onInput(); return; }
+  if (S.mode === 'play' && !e.repeat && S.keyCd <= 0 && !['ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight'].includes(e.code)) {
+    S.keyCd = 1.5;
+    toast(KEY_JOKES[e.code] || `❌ Кнопка «${e.key === ' ' ? 'пробел' : e.key.toUpperCase()}» ничего не делает. Нужны СТРЕЛКИ ← ↑ → ↓`, 'wall');
+    achieve('wrongkey', 'Нажал не ту кнопку. Исследователь!');
+  }
+});
+addEventListener('keyup', e => { const d = KEYMAP[e.code]; if (d) held[d] = false; });
+addEventListener('blur', () => { for (const k in held) held[k] = false; });
+document.querySelectorAll('.pad').forEach(el => {
+  const d = el.dataset.d;
+  el.addEventListener('pointerdown', e => { e.preventDefault(); padHeld[d] = true; onInput(); el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointerup', () => padHeld[d] = false);
+  el.addEventListener('pointercancel', () => padHeld[d] = false);
+});
+function onInput() {
+  S.lastInput = now;
+  if (S.mode === 'play' && S.autopilot) {
+    S.autopilot = false; $('#autoBadge').style.display = 'none';
+    toast('😮 Ого, ты САМ нажал кнопку! Автопилот выключен. Мы в шоке.', 'ach');
+  }
+}
+
+/* =================== СООБЩЕНИЯ =================== */
+function toast(text, cls = '', ms = 3000) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls; el.textContent = text;
+  $('#toasts').appendChild(el);
+  while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+  setTimeout(() => el.remove(), ms);
+}
+function achieve(id, text) {
+  if (ACH.has(id)) return;
+  ACH.add(id); toast('🏅 ДОСТИЖЕНИЕ: ' + text, 'ach', 3800);
+}
+let bannerTimer = 0;
+function banner(title, sub, ms) {
+  const b = $('#bigBanner'); b.innerHTML = title + '<small>' + sub + '</small>'; b.style.display = 'block';
+  say(title + '. ' + sub);
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.style.display = 'none', ms);
+}
+function confetti(n = 50) {
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti'; el.textContent = rand(['🎉', '⭐', '🎊', '✨', '🥳', '💥']);
+    el.style.left = Math.random() * 100 + 'vw';
+    el.style.animationDuration = (1.6 + Math.random() * 1.8) + 's';
+    el.style.animationDelay = (Math.random() * .5) + 's';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+}
+
+/* =================== ОКНА =================== */
+function screen(html, speech) {
+  overlay.innerHTML = '<div class="card">' + html + '</div>';
+  overlay.style.display = 'flex';
+  if (speech) say(speech);
+}
+function hideOverlay() { overlay.style.display = 'none'; overlay.innerHTML = ''; }
+
+/* ----- обучение ----- */
+function stepWelcome() {
+  S.mode = 'intro';
+  screen(`
+    <h1>ПРИВЕТ, РОМА! 👋</h1>
+    <p class="big">Это <u>игра</u>.</p>
+    <p>Сейчас мы <b>очень-очень медленно</b> объясним, как в неё играть.</p>
+    <p class="tiny">Читай не торопясь. Мы подождём. Сколько надо. Хоть до вечера.</p>
+    <button class="btn circled" id="next">ДАЛЕЕ ➜</button>
+    <div class="pointer">👆 это КНОПКА. На неё нажимают МЫШКОЙ. Один раз.</div>
+    <button class="btn small" id="v">🔊 Включить озвучку (если читать лень)</button>`,
+    'Привет, Рома! Это игра. Сейчас мы очень медленно объясним, как в неё играть.');
+  $('#next').onclick = stepDifficulty;
+  $('#v').onclick = e => { setVoice(!voiceOn); e.target.textContent = voiceOn ? '🔊 Озвучка включена' : '🔊 Включить озвучку (если читать лень)'; };
+}
+function stepDifficulty() {
+  screen(`
+    <h1>Выбери сложность</h1>
+    <p>Мы подобрали варианты специально для тебя.</p>
+    <div class="diffs">
+      <button class="btn locked" data-m="Хардкор? Нет. Даже не думай.">😈 Хардкор</button>
+      <button class="btn locked" data-m="«Нормально» — тоже слишком сложно. Мы проверяли.">😐 Нормально</button>
+      <button class="btn locked" data-m="«Легко»… почти. Но нет. Есть вариант ещё легче ↓">🙂 Легко</button>
+    </div>
+    <button class="btn circled" id="roma" style="font-size:38px">👶 РОМА</button>
+    <div class="pointer">👆 рекомендуем (это единственный вариант)</div>
+    <div id="diffMsg"></div>`,
+    'Выбери сложность. Рекомендуем сложность Рома.');
+  overlay.querySelectorAll('.locked').forEach(b => b.onclick = () => {
+    $('#diffMsg').textContent = '🔒 ' + b.dataset.m; say(b.dataset.m);
+    b.animate([{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'none' }], { duration: 250, iterations: 2 });
+  });
+  $('#roma').onclick = stepKeyboard;
+}
+function kbdHTML(cls) {
+  return `<div class="kbd">
+    <div class="key k-up ${cls('up')}" data-d="up">↑</div>
+    <div class="key k-left ${cls('left')}" data-d="left">←</div>
+    <div class="key k-down ${cls('down')}" data-d="down">↓</div>
+    <div class="key k-right ${cls('right')}" data-d="right">→</div></div>`;
+}
+function stepKeyboard() {
+  screen(`
+    <h1>УРОК №1: КЛАВИАТУРА ⌨️</h1>
+    <p>Клавиатура — это доска с кнопками, которая лежит перед тобой. Да, вот эта.</p>
+    <p>Из всех кнопок нам нужно всего <b>ЧЕТЫРЕ</b>. Как ножек у стула. 🪑</p>
+    ${kbdHTML(() => 'all')}
+    <p>Это <b>СТРЕЛКИ</b> (мы их обвели <span class="bad">красным кружочком</span>).<br>
+    Они находятся <b>справа снизу</b> на клавиатуре. Не нашёл? Ещё правее. Ещё ниже. Вот.</p>
+    <p class="tiny">(Ещё можно W A S D. Но это для профи. Тебе не надо.)</p>
+    <button class="btn circled" id="next">Я НАШЁЛ СТРЕЛКИ ✅</button>`,
+    'Урок номер один. Клавиатура. Нам нужно всего четыре кнопки. Это стрелки. Они справа снизу.');
+  $('#next').onclick = () => startPractice(0, 0);
+}
+const PRACTICE = [
+  { d: 'right', txt: 'Это туда, где у тебя ПРАВАЯ рука ✋' },
+  { d: 'left', txt: 'Туда, где ЛЕВАЯ рука. Противоположность «вправо».' },
+  { d: 'up', txt: 'Вверх по экрану. Не к потолку. Хотя к потолку тоже вверх.' },
+  { d: 'down', txt: 'Вниз по экрану. Последняя! Ты почти профессионал.' },
+];
+let pIdx = 0, pWrong = 0, pLock = false;
+function startPractice(i, wrong) {
+  S.mode = 'practice'; pIdx = i; pWrong = wrong; pLock = false;
+  const st = PRACTICE[i];
+  screen(`
+    <h1>УРОК №2: ПОПРОБУЙ САМ (${i + 1} из 4)</h1>
+    <p class="big">Нажми на клавиатуре: <span class="bad">${ARROW[st.d]} ${NAME[st.d]}</span></p>
+    <p>${st.txt}</p>
+    ${kbdHTML(d => d === st.d ? 'target' : 'dim')}
+    <div id="practiceMsg"></div>
+    <p class="tiny">Нажми ОДИН раз. Держать не надо. Ломать клавиатуру тоже не надо.</p>`,
+    'Нажми стрелку ' + NAME[st.d].toLowerCase() + '. Она обведена красным кружком.');
+  overlay.querySelectorAll('.key').forEach(k => k.onclick = () => practiceKey(k.dataset.d, k.textContent));
+}
+const PRAISE = ['МОЛОДЕЦ!!! 🎉', 'ГЕНИАЛЬНО! 🧠', 'Ты нажал кнопку! Мы гордимся! 🥹', 'НЕВЕРОЯТНО! 🤯', 'Профессионал! 🏅'];
+function practiceKey(d, keyName) {
+  if (pLock) return;
+  const st = PRACTICE[pIdx], msg = $('#practiceMsg');
+  if (d === st.d) {
+    pLock = true;
+    const p = pWrong ? `Ну вот! Получилось! (всего-то с ${pWrong + 1}-й попытки) 🎉` : rand(PRAISE);
+    msg.innerHTML = `<span class="ok">✅ ${p}</span>`; say(p);
+    overlay.querySelector('.key.target').classList.add('good');
+    confetti(20);
+    setTimeout(() => pIdx < 3 ? startPractice(pIdx + 1, 0) : stepExam(), 1300);
+  } else {
+    pWrong++;
+    const shown = d ? ARROW[d] + ' ' + NAME[d] : (keyName === ' ' ? 'ПРОБЕЛ' : String(keyName || '?').toUpperCase());
+    const extra = pWrong >= 3 ? ' Подсказка: она ЖЁЛТАЯ, с КРАСНЫМ КРУЖКОМ и надписью «ВОТ ЭТА».' : '';
+    msg.innerHTML = `<span class="bad">❌ Это была кнопка «${shown}». Нам нужна ДРУГАЯ — та, что обведена.${extra}</span>`;
+    say('Не та кнопка. Нужна та, что обведена.');
+  }
+}
+function stepExam() {
+  S.mode = 'intro';
+  screen(`
+    <h1>ЭКЗАМЕН 📝</h1>
+    <p class="big">Вопрос: что делает стрелка <span class="bad">→</span> ?</p>
+    <div class="answers">
+      <button class="btn" data-a="Нет. Но идея хорошая. Пиццу не заказывает.">🍕 Заказывает пиццу</button>
+      <button class="btn" data-a="Нет! Ничего не удаляет. Не бойся, нажимай смело.">💥 Удаляет игру</button>
+      <button class="btn" data-ok="1">➡️ Двигает ВПРАВО</button>
+      <button class="btn" data-a="Ничего страшного. Стрелка → двигает ВПРАВО. Вправо — это вот так: → → → →. Попробуй ещё раз.">🤔 Я не понял</button>
+    </div>
+    <div id="examMsg"></div>`,
+    'Экзамен. Что делает стрелка вправо?');
+  overlay.querySelectorAll('.answers .btn').forEach(b => b.onclick = () => {
+    if (b.dataset.ok) {
+      $('#examMsg').innerHTML = '<span class="ok">✅ ПРАВИЛЬНО!!! Ты гений. Комиссия в шоке.</span>';
+      say('Правильно! Ты гений.'); confetti(40);
+      setTimeout(stepGoal, 1500);
+    } else {
+      $('#examMsg').innerHTML = '<span class="bad">❌ ' + b.dataset.a + '</span>'; say(b.dataset.a);
+    }
+  });
+}
+function stepGoal() {
+  screen(`
+    <h1>ЦЕЛЬ ИГРЫ 🎯</h1>
+    <ul>
+      <li>🔵 <b>Синий шарик</b> — это <b>ТЫ</b>. Мы его подписали. И обвели.</li>
+      <li>🔴 <b>Огромная красная точка</b> — это <b>КУДА ИДТИ</b>.</li>
+      <li>🟧 <b>Оранжевые стрелочки</b> на полу — это <b>ДОРОГА</b> к точке. Просто иди по ним.</li>
+      <li>🗺️ <b>Слева — КАРТА</b>. Огромная. Там тоже всё нарисовано и подписано.</li>
+      <li>🟢 Внизу кнопка, которую надо жать сейчас, <b>горит ЗЕЛЁНЫМ</b> и пишет «ЖМИ!».</li>
+      <li>🎒 На каждом уровне собери 3 штуки. <b>Уровней 6.</b> Всё. Это вся игра.</li>
+    </ul>
+    <p class="warn">⚠️ Даже если коридор запутанный — стрелочки и карта ВСЕГДА покажут дорогу.</p>
+    <button class="btn circled" id="next">ПОНЯТНО 👍</button>
+    <button class="btn red small" id="no">Не понятно 😰</button>`,
+    'Цель игры. Синий шарик это ты. Красная точка это куда идти. Иди по стрелочкам.');
+  $('#next').onclick = stepReady;
+  $('#no').onclick = () => { $('#no').textContent = 'Перечитай медленно. Вслух. По слогам. 📖'; say('Перечитай медленно. Вслух. По слогам.'); };
+}
+function stepReady() {
+  screen(`
+    <h1>ПОСЛЕДНИЙ ВОПРОС</h1>
+    <p class="big">Рома, ты точно готов? 🫣</p>
+    <button class="btn circled" id="yes">ДА, ГОТОВ 💪</button>
+    <button class="btn red" id="no">НЕТ, СТРАШНО 😨</button>
+    <div id="readyMsg" style="font-size:26px;font-weight:bold;min-height:40px"></div>`,
+    'Рома, ты точно готов?');
+  $('#yes').onclick = () => { store.set('tutorial', true); levelIntro(0); };
+  $('#no').onclick = () => {
+    const m = $('#readyMsg'); let n = 3;
+    $('#no').disabled = true; $('#yes').disabled = true;
+    m.textContent = 'Понимаем. Сделай вдох… и выдох… 🧘'; say('Понимаем. Сделай вдох. И выдох.');
+    const iv = setInterval(() => {
+      m.textContent = n > 0 ? `Успокаиваемся… ${n}` : 'Всё, теперь ты точно готов. Жми «ДА».';
+      if (n-- < 0) { clearInterval(iv); $('#yes').disabled = false; }
+    }, 1000);
+  };
+}
+
+/* ----- меню уровней ----- */
+function levelMenu(greet) {
+  S.mode = 'intro';
+  const btns = LEVELS.map((lv, i) => {
+    const st = i + 1 < unlocked ? 'done' : i + 1 === unlocked ? 'next' : 'lock';
+    const label = st === 'lock' ? '🔒 закрыт' : st === 'done' ? '✅ пройден' : '👉 ТЕБЕ СЮДА';
+    return `<button class="lvlBtn ${st}" data-i="${i}"><span class="n">${i + 1}</span>${lv.name}<br><small>${label}</small></button>`;
+  }).join('');
+  screen(`
+    <h1>${greet || 'ВЫБЕРИ УРОВЕНЬ'}</h1>
+    <p>Уровень, который надо проходить, — <b>жёлтый и обведён</b>. Мы сделали всё, что могли.</p>
+    <div class="levels">${btns}</div>
+    <div id="lvlMsg"></div>
+    <button class="btn small" id="tut">📖 Пройти обучение заново (не стыдно)</button>`,
+    'Выбери уровень. Нужный уровень жёлтый и обведён.');
+  overlay.querySelectorAll('.lvlBtn').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i;
+    if (b.classList.contains('lock')) {
+      const m = rand(['Сначала пройди предыдущий. Он лёгкий. Честно.', 'Закрыто. Ключ — пройти уровень перед ним.', 'Не спеши, Рома. По порядку.']);
+      $('#lvlMsg').textContent = '🔒 ' + m; say(m); return;
+    }
+    levelIntro(i);
+  });
+  $('#tut').onclick = stepWelcome;
+}
+$('#menuBtn').onclick = () => { if (S.mode === 'play') levelMenu(); };
+
+/* ----- перед уровнем ----- */
+function levelIntro(i) {
+  S.mode = 'intro';
+  const lv = LEVELS[i];
+  const stars = '★'.repeat(lv.stars) + '☆'.repeat(5 - lv.stars);
+  screen(`
+    <h1>УРОВЕНЬ ${i + 1}: ${lv.name.toUpperCase()}</h1>
+    <p><i>${lv.sub}</i></p>
+    <p>Сложность: <b style="color:#ffb300">${stars}</b> <span class="tiny">(звёзды для красоты, на самом деле всё легко)</span></p>
+    <h2>Что нового:</h2>
+    <ul>${lv.news.map(n => '<li>' + n + '</li>').join('')}</ul>
+    <button class="btn circled" id="go">НАЧАТЬ ▶</button>
+    <button class="btn small" id="menu">📋 К уровням</button>`,
+    'Уровень ' + (i + 1) + '. ' + lv.name + '. ' + lv.sub);
+  $('#go').onclick = () => loading(i);
+  $('#menu').onclick = () => levelMenu();
+}
+const TIPS = ['Совет: красная точка — это туда.', 'Совет: стены твёрдые. Проверено.', 'Совет: если не знаешь, куда идти, — посмотри налево. На карту.',
+  'Совет: игра не кусается.', 'Совет: моргать можно.', 'Совет: стрелки нажимают пальцем, не локтем.', 'Совет: тупик — это когда дальше нельзя.',
+  'Совет: если очень страшно — есть кнопка «Я НЕ ПОНЯЛ».', 'Совет: экран — это та светящаяся штука перед тобой.'];
+async function loading(i) {
+  screen(`<h1>ЗАГРУЗКА…</h1><div class="loadbar"><div id="bar"></div></div><div id="loadTxt"></div><p class="tiny" id="tip">${rand(TIPS)}</p>`);
+  const bar = $('#bar'), txt = $('#loadTxt');
+  const steps = [[18, 'Рисуем стены…'], [41, 'Раскладываем стрелочки…'], [63, 'Надуваем красную точку…'], [86, 'Подписываем, где ты…'],
+    [99, 'Почти…'], [99, 'Почти-почти…'], [99, 'Ищем, где у Ромы стрелки на клавиатуре…'], [100, 'Готово!']];
+  for (const [pc, t] of steps) {
+    if (!bar.isConnected) return;
+    bar.style.width = pc + '%'; txt.textContent = pc + '% — ' + t;
+    await wait(pc === 99 ? 500 : 260);
+  }
+  countdown(i);
+}
+function countdown(i) {
+  startLevel(i);
+  let n = 3;
+  const tick = () => {
+    if (n > 0) { screen(`<div class="countdown">${n}</div><p>Палец — над стрелками. Глаза — на красную точку.</p>`, String(n)); n--; setTimeout(tick, 650); }
+    else { screen('<div class="countdown">ИДИ!</div><p>(по стрелочкам, если что)</p>', 'Иди!'); setTimeout(startPlay, 600); }
+  };
+  tick();
+}
+function startPlay() {
+  hideOverlay(); S.mode = 'play'; S.lastInput = now;
+  if (L.onStart) L.onStart();
+}
+
+/* =================== ПОМОЩЬ «Я НЕ ПОНЯЛ» =================== */
+function openHelp() {
+  if (S.mode !== 'play') return;
+  S.mode = 'help';
+  const lvl = S.helpLevel;
+  if (lvl === 0) {
+    TOT.helps++;
+    screen(`
+      <h1>ОБЪЯСНЯЕМ ЕЩЁ РАЗ 🐢</h1>
+      <ul>
+        <li>1️⃣ Найди <b>красную точку</b>. Она огромная. Её трудно не найти.</li>
+        <li>2️⃣ Жми стрелку, которая <b>горит ЗЕЛЁНЫМ</b> внизу.</li>
+        <li>3️⃣ Иди по <b>оранжевым стрелочкам</b>. Даже если коридор запутанный.</li>
+        <li>4️⃣ Всё. Больше ничего нет. Совсем.</li>
+      </ul>
+      <button class="btn circled" id="ok">ТЕПЕРЬ ПОНЯЛ</button>
+      <button class="btn red" id="still">ВСЁ ЕЩЁ НЕ ПОНЯЛ</button>`,
+      'Объясняем ещё раз. Найди красную точку. Жми зелёную стрелку. Иди по стрелочкам.');
+  } else if (lvl === 1) {
+    screen(`
+      <h1>ЕЩЁ… МЕДЛЕННЕЕ… 🦥</h1>
+      <p class="big">Нажимай.<br>Стрелки.<br>Иди.<br>К красной.<br>Точке.</p>
+      <p class="tiny">Мы убрали все сложные слова. Остались только простые.</p>
+      <button class="btn circled" id="ok">ТЕПЕРЬ ТОЧНО ПОНЯЛ</button>
+      <button class="btn red" id="still">НЕТ 😭</button>`,
+      'Нажимай. Стрелки. Иди. К красной. Точке.');
+  } else {
+    screen(`
+      <h1>ЛАДНО. 🤖</h1>
+      <p class="big">Включаем <span class="bad">АВТОПИЛОТ</span>.</p>
+      <p>Игра пройдёт себя сама. Тебе нужно только смотреть в экран.<br>Смотреть умеешь? Отлично.</p>
+      <p class="tiny">(Нажмёшь стрелку — автопилот выключится. Вдруг ты всё-таки захочешь сам.)</p>
+      <button class="btn circled" id="auto">ОК, Я ПРОСТО ПОСМОТРЮ 🍿</button>`,
+      'Ладно. Включаем автопилот. Игра пройдёт себя сама.');
+    $('#auto').onclick = () => {
+      S.autopilot = true; S.usedAuto = true; TOT.auto = true; S.helpLevel = 0; $('#autoBadge').style.display = 'block';
+      hideOverlay(); S.mode = 'play'; achieve('auto', 'Включил автопилот. Это тоже считается. Наверное.');
+    };
+    return;
+  }
+  $('#ok').onclick = () => { S.helpLevel = 0; hideOverlay(); S.mode = 'play'; S.lastInput = now; toast('Отлично! Жми ЗЕЛЁНУЮ кнопку внизу 👇'); };
+  $('#still').onclick = () => { S.helpLevel++; S.mode = 'play'; openHelp(); };
+}
+$('#helpBtn').onclick = openHelp;
+
+/* =================== ПОБЕДА =================== */
+const LEVEL_DONE_JOKES = ['Это было сложно? Нет? Вот и мы так думали.', 'Учёные в шоке.', 'Мама гордится.',
+  'Следующий уровень такой же лёгкий. Обещаем.', 'Ты прошёл больше коридоров, чем средний кот.', 'Где-то заплакал один гейм-дизайнер.'];
+function levelDone() {
+  S.mode = 'win'; confetti(100);
+  TOT.time += S.time; TOT.bumps += S.bumps; TOT.bonus += S.gotBonus.size; TOT.levels++;
+  const i = S.level;
+  if (i + 2 > unlocked) { unlocked = Math.min(LEVELS.length + 1, i + 2); store.set('unlocked', unlocked); }
+  achieve('lvl' + i, `Уровень ${i + 1} пройден! ${rand(['Легенда.', 'Без шансов для коридора.', 'Так держать.'])}`);
+  if (i === LEVELS.length - 1) return finalWin();
+  screen(`
+    <h1>🎉 УРОВЕНЬ ${i + 1} ПРОЙДЕН! 🎉</h1>
+    <p class="big">${rand(LEVEL_DONE_JOKES)}</p>
+    <div class="cert">
+      ⏱ Время: <b>${S.time.toFixed(1)} сек</b><br>
+      🧱 Ударов о стену: <b>${S.bumps}</b>${S.bumps === 0 ? ' (стены целы!)' : ''}<br>
+      🎁 Бонусов: <b>${S.gotBonus.size} из ${L.bonus.length}</b>${L.bonus.length ? '' : ' (их тут и не было)'}<br>
+      🤖 Автопилот: <b>${S.usedAuto ? 'да (не считается… ладно, считается)' : 'нет'}</b><br>
+      🧭 Раз заблудился: <b>0</b>
+    </div>
+    <button class="btn circled" id="next">СЛЕДУЮЩИЙ УРОВЕНЬ ➜</button><br>
+    <button class="btn small" id="again">🔁 Ещё раз (вдруг было непонятно)</button>
+    <button class="btn small" id="menu">📋 К уровням</button>`,
+    'Уровень пройден!');
+  $('#next').onclick = () => levelIntro(i + 1);
+  $('#again').onclick = () => loading(i);
+  $('#menu').onclick = () => levelMenu();
+}
+function finalWin() {
+  confetti(160);
+  const rank = TOT.auto ? 'Зритель (смотрел, как играет автопилот)'
+    : TOT.bonus >= 6 ? 'ВЕЛИКИЙ ИССЛЕДОВАТЕЛЬ ТУПИКОВ' : TOT.bumps < 5 ? 'ЛЕГЕНДА КОРИДОРОВ' : 'Уверенный пользователь стрелок';
+  screen(`
+    <h1>🏆 ИГРА ПРОЙДЕНА!!! 🏆</h1>
+    <p class="big">💥 Босс побеждён одним касанием. Он был очень слабый. Специально.</p>
+    <div class="cert">
+      <div class="title">СЕРТИФИКАТ</div>
+      Настоящим подтверждается, что <b>РОМАН</b><br>прошёл <b>ВСЕ ${LEVELS.length} УРОВНЕЙ</b> и победил <b>Сложную Механику</b>.<br>
+      ⏱ Общее время (последнего прохождения): <b>${TOT.time.toFixed(1)} сек</b><br>
+      🧱 Ударов о стену: <b>${TOT.bumps}</b><br>
+      ❓ Нажатий «Я не понял»: <b>${TOT.helps}</b><br>
+      🎁 Бонусов собрано: <b>${TOT.bonus}</b> (носок, ложка и прочие сокровища)<br>
+      🤖 Автопилот: <b>${TOT.auto ? 'да' : 'нет'}</b><br>
+      🧭 Раз заблудился: <b>0</b> (это было невозможно)<br>
+      🎓 Сложность: <b>«Рома»</b><br>
+      🏅 Звание: <b>${rank}</b>
+    </div>
+    <button class="btn circled" id="menu">📋 К уровням</button>
+    <button class="btn small" id="tut">📖 Пройти обучение заново (на всякий случай)</button>`,
+    'Игра пройдена! Звание: ' + rank);
+  $('#menu').onclick = () => levelMenu('ТЫ ВСЁ ПРОШЁЛ. МОЖНО ЕЩЁ РАЗ.');
+  $('#tut').onclick = stepWelcome;
+}
+
+/* =================== ЛОГИКА =================== */
+const WALL_MSG = ['🧱 Это СТЕНА. Сквозь стены ходить нельзя.', '🧱 Всё ещё стена.', '🧱 Стена не сдвинется, Рома.',
+  '🧱 Стена: «ай!»', '🧱 Может, пойдём по стрелочкам?', '🧱 Стене больно. Пожалей стену.', '🧱 Стена подала жалобу.'];
+
+function update(dt) {
+  if (S.mode !== 'play') return;
+  S.time += dt; S.bumpCd -= dt; S.keyCd -= dt;
+  const p = S.p;
+  S.route = route(p);
+  let dx, dy;
+  if (S.autopilot) {
+    let aim = S.route[1] || S.route[0];
+    if (S.route[2] && Math.hypot(aim.x - p.x, aim.y - p.y) < 10) aim = S.route[2];
+    dx = aim.x - p.x; dy = aim.y - p.y;
+    S.lastInput = now;
+  } else {
+    dx = (held.right || padHeld.right ? 1 : 0) - (held.left || padHeld.left ? 1 : 0);
+    dy = (held.down || padHeld.down ? 1 : 0) - (held.up || padHeld.up ? 1 : 0);
+  }
+  const len = Math.hypot(dx, dy);
+  if (len > 0.5) {
+    const sp = (S.autopilot ? 240 : 280) * dt;
+    const mx = dx / len * sp, my = dy / len * sp;
+    let hit = false;
+    if (!blocked(p.x + mx, p.y, 20)) p.x += mx; else if (Math.abs(mx) > 0.01) hit = true;
+    if (!blocked(p.x, p.y + my, 20)) p.y += my; else if (Math.abs(my) > 0.01) hit = true;
+    if (!S.moved) { S.moved = true; achieve('first', 'Первый шаг! Нил Армстронг гордится тобой.'); }
+    if (hit && !S.autopilot && S.bumpCd <= 0) {
+      S.bumps++; S.bumpCd = 1.3;
+      const total = TOT.bumps + S.bumps;
+      toast(WALL_MSG[Math.min(S.bumps - 1, WALL_MSG.length - 1)], 'wall', 2200);
+      if (total === 1) achieve('wall1', 'Ударился о стену. Стены — твёрдые. Запомни.');
+      if (total === 10) achieve('wall10', '10 ударов о стену. Стена просит пощады.');
+      if (total === 30) achieve('wall30', '30 ударов. Ты не играешь, ты сносишь стены.');
+    }
+  }
+
+  // правильно ли идём?
+  const d = dAt(p);
+  S.bestD = Math.min(S.bestD, d);
+  const bw = $('#backWarn');
+  if (d - S.bestD > 2.5) {
+    bw.style.display = 'block';
+    bw.innerHTML = '🔙 ТЫ ИДЁШЬ НЕ ТУДА!<br><small>Стрелочки — в ДРУГУЮ сторону. Карта слева тоже так считает.</small>';
+    if (!S.wrongShown) {
+      S.wrongShown = true; say('Ты идёшь не туда!');
+      achieve(L.decoys.length > 1 ? 'deadend' : 'back', L.decoys.length > 1 ? 'Зашёл в тупик. Тупик рад гостям.' : 'Пошёл назад. Смелое решение. Неправильное, но смелое.');
+    }
+  } else { bw.style.display = 'none'; if (d - S.bestD < 1) S.wrongShown = false; }
+
+  // триггеры-шутки
+  L.triggers.forEach(([at, r, t], k) => {
+    if (S.trig.has(k)) return;
+    const q = tc(at);
+    if (Math.hypot(q.x - p.x, q.y - p.y) < r * T) { S.trig.add(k); toast(t, 'ach', 4500); say(t); }
+  });
+  // бонусы
+  L.bonus.forEach((b, k) => {
+    if (S.gotBonus.has(k)) return;
+    const q = tc(b.at);
+    if (Math.hypot(q.x - p.x, q.y - p.y) < 70) {
+      S.gotBonus.add(k); toast(b.msg, 'bonus', 5000); say(b.msg); confetti(25);
+      achieve('bonus', 'Первый бонус! Тупики — это не страшно, это выгодно.');
+    }
+  });
+  // предметы
+  const it = curItem(), ip = tc(it.at);
+  if (Math.hypot(ip.x - p.x, ip.y - p.y) < (L.boss && S.cur === 2 ? 90 : 75)) {
+    if (S.cur === L.items.length - 1) { levelDone(); return; }
+    toast(it.msg, 'ach', 4500); say(it.msg); confetti(50);
+    S.cur++;
+    computeField(curItem().at); S.bestD = dAt(p);
+    toast(`Следующая цель: ${curItem().emoji} ${curItem().name}. Иди по стрелочкам!`, '', 4500);
+    if (L.boss && S.cur === 2) banner('👹 БОСС ЖДЁТ', 'Чтобы победить — просто подойди. Да, всё так просто.', 3000);
+  }
+}
+
+/* =================== ОТРИСОВКА =================== */
+const gc = $('#game'), g = gc.getContext('2d');
+const mc = $('#mini'), m = mc.getContext('2d');
+let GWpx = 0, GHpx = 0, MWpx = 0, MHpx = 0;
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  GWpx = gc.clientWidth; GHpx = gc.clientHeight; MWpx = mc.clientWidth; MHpx = mc.clientHeight;
+  gc.width = GWpx * dpr; gc.height = GHpx * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mc.width = MWpx * dpr; mc.height = MHpx * dpr; m.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resize);
+
+function chevrons(ctx, pts, spacing, size, phase, color, lw) {
+  let d = phase;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], Ln = Math.hypot(b.x - a.x, b.y - a.y);
+    if (Ln < 1) continue;
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    while (d < Ln) {
+      const x = a.x + (b.x - a.x) * d / Ln, y = a.y + (b.y - a.y) * d / Ln;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.beginPath(); ctx.moveTo(-size * .5, -size * .6); ctx.lineTo(size * .5, 0); ctx.lineTo(-size * .5, size * .6);
+      ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.strokeStyle = '#12072b'; ctx.lineWidth = lw + 6; ctx.stroke();
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke();
+      ctx.restore();
+      d += spacing;
+    }
+    d -= Ln;
+  }
+}
+function polyline(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const q of pts) ctx.lineTo(q.x, q.y); }
+function label(ctx, text, x, y, size, bg, fg, border, bounds) {
+  ctx.font = `bold ${size}px "Comic Sans MS", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + size, h = size * 1.6;
+  if (bounds) x = Math.max(bounds[0] + w / 2, Math.min(bounds[1] - w / 2, x));
+  ctx.fillStyle = bg; ctx.strokeStyle = border || '#12072b'; ctx.lineWidth = Math.max(2, size / 7);
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = fg; ctx.fillText(text, x, y + 1);
+}
+function emoji(ctx, e, x, y, size) {
+  ctx.font = `${size}px "Segoe UI Emoji", "Apple Color Emoji", serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(e, x, y + size * .05);
+}
+function drawTarget(ctx, x, y, k, t, big) {
+  const pulse = Math.sin(t * 5), R = (big ? 56 : 28) * k, span = (big ? 120 : 50) * k;
+  for (let i = 0; i < 3; i++) {
+    const r = R + ((t * span * .5 + i * span / 3) % span);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7);
+    ctx.strokeStyle = `rgba(255,23,68,${1 - (r - R) / span})`; ctx.lineWidth = (big ? 8 : 5) * k; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(x, y, R + pulse * 5 * k, 0, 7); ctx.fillStyle = '#ff1744'; ctx.fill();
+  ctx.lineWidth = (big ? 8 : 5) * k; ctx.strokeStyle = '#fff'; ctx.stroke();
+}
+
+function drawGame() {
+  const W = GWpx, H = GHpx, t = now / 1000;
+  const zoom = Math.max(0.55, Math.min(W / (12 * T), H / (9 * T)));
+  const cx = S.p.x, cy = S.p.y, p = S.p;
+  g.fillStyle = '#12072b'; g.fillRect(0, 0, W, H);
+  if (!L) return;
+  g.save(); g.translate(W / 2, H / 2); g.scale(zoom, zoom); g.translate(-cx, -cy);
+
+  const x0 = Math.max(0, Math.floor((cx - W / 2 / zoom) / T) - 1), x1 = Math.min(GW - 1, Math.ceil((cx + W / 2 / zoom) / T) + 1);
+  const y0 = Math.max(0, Math.floor((cy - H / 2 / zoom) / T) - 1), y1 = Math.min(GH - 1, Math.ceil((cy + H / 2 / zoom) / T) + 1);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (grid[y][x]) { g.fillStyle = (x + y) % 2 ? '#fff6c9' : '#ffeea0'; g.fillRect(x * T, y * T, T, T); }
+    else {
+      g.fillStyle = '#2a1452'; g.fillRect(x * T, y * T, T, T);
+      g.strokeStyle = '#3b1f70'; g.lineWidth = 3;
+      g.strokeRect(x * T + 2, y * T + 2, T - 4, T / 2 - 2); g.strokeRect(x * T + 2, y * T + T / 2, T - 4, T / 2 - 2);
+      const nearFloor = isFloor(x, y - 1) || isFloor(x, y + 1) || isFloor(x - 1, y) || isFloor(x + 1, y);
+      if (nearFloor && (x * 7 + y * 3) % 4 === 0) {
+        g.fillStyle = 'rgba(255,255,255,.55)'; g.font = 'bold 14px "Comic Sans MS", sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('СТЕНА', x * T + T / 2, y * T + T / 2);
+      }
+    }
+  }
+  g.save(); g.strokeStyle = '#00e5ff'; g.lineWidth = 7; g.shadowColor = '#00e5ff'; g.shadowBlur = 16; g.beginPath();
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!grid[y][x]) continue;
+    if (!isFloor(x, y - 1)) { g.moveTo(x * T, y * T); g.lineTo(x * T + T, y * T); }
+    if (!isFloor(x, y + 1)) { g.moveTo(x * T, y * T + T); g.lineTo(x * T + T, y * T + T); }
+    if (!isFloor(x - 1, y)) { g.moveTo(x * T, y * T); g.lineTo(x * T, y * T + T); }
+    if (!isFloor(x + 1, y)) { g.moveTo(x * T + T, y * T); g.lineTo(x * T + T, y * T + T); }
+  }
+  g.stroke(); g.restore();
+
+  label(g, '🏁 СТАРТ', P[0].x, P[0].y + 70, 18, '#fff', '#12072b');
+  for (const n of NOTES) label(g, n.t, n.x, n.y, 17, 'rgba(255,255,255,.92)', '#6a1b9a', '#6a1b9a');
+  for (let i = 1; i < P.length - 1; i++) {
+    const d = dirOf(P[i+1].x - P[i].x, P[i+1].y - P[i].y);
+    label(g, 'ПОВОРОТ ' + ARROW[d] + ' (' + NAME[d] + ')', P[i].x, P[i].y - 68, 19, '#ff2d55', '#fff');
+  }
+
+  // темнота
+  if (L.dark) {
+    const grd = g.createRadialGradient(p.x, p.y, 70, p.x, p.y, 270);
+    grd.addColorStop(0, 'rgba(5,0,15,0)'); grd.addColorStop(1, 'rgba(5,0,15,.97)');
+    g.fillStyle = grd; g.fillRect(cx - W / zoom, cy - H / zoom, W * 2 / zoom, H * 2 / zoom);
+  }
+
+  // дорога
+  const pts = S.route.length > 1 ? S.route : [p, tc(curItem().at)];
+  g.save(); polyline(g, pts); g.strokeStyle = 'rgba(255,145,0,.38)'; g.lineWidth = 46; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); g.restore();
+  chevrons(g, pts, 64, 30, 40 + (t * 140) % 64, '#ff9100', 9);
+
+  // бонусы
+  L.bonus.forEach((b, k) => {
+    if (S.gotBonus.has(k)) return;
+    const q = tc(b.at);
+    g.beginPath(); g.arc(q.x, q.y, 34 + Math.sin(t * 4) * 4, 0, 7); g.fillStyle = 'rgba(0,229,255,.35)'; g.fill();
+    g.lineWidth = 5; g.strokeStyle = '#00e5ff'; g.stroke();
+    emoji(g, b.emoji, q.x, q.y, 36);
+    label(g, 'БОНУС (не обязательно)', q.x, q.y + 50, 13, '#00e5ff', '#12072b');
+  });
+  // предметы
+  L.items.forEach((it, i) => {
+    if (i < S.cur) return;
+    const q = tc(it.at);
+    const isBoss = L.boss && i === 2;
+    if (i > S.cur && !isBoss) {
+      g.globalAlpha = .45; emoji(g, it.emoji, q.x, q.y, 40); g.globalAlpha = 1;
+      label(g, 'это потом', q.x, q.y + 44, 14, '#ddd', '#555'); return;
+    }
+    if (isBoss) {
+      const wob = Math.sin(t * 3) * 8;
+      if (i === S.cur) drawTarget(g, q.x, q.y, 1.4, t, true);
+      emoji(g, '👹', q.x + wob, q.y, 110);
+      g.fillStyle = '#12072b'; g.fillRect(q.x - 90, q.y - 118, 180, 22);
+      g.fillStyle = '#ff1744'; g.fillRect(q.x - 86, q.y - 114, 172, 14);
+      label(g, 'HP: 1 / 1', q.x, q.y - 140, 15, '#fff', '#ff1744');
+      label(g, '«' + BOSS_LINES[Math.floor(t / 2.5) % BOSS_LINES.length] + '»', q.x, q.y + 100, 18, '#fff', '#12072b');
+      if (i === S.cur) label(g, '⬇ ПОДОЙДИ — И ОН ПОБЕЖДЁН ⬇', q.x, q.y - 185, 22, '#ff1744', '#fff', '#fff');
+      else label(g, 'БОСС (сначала меч и щит)', q.x, q.y - 185, 17, '#fff', '#12072b');
+      return;
+    }
+    drawTarget(g, q.x, q.y, 1, t, true);
+    emoji(g, it.emoji, q.x, q.y, 56);
+    label(g, '⬇ ИДИ СЮДА ⬇', q.x, q.y - 108 - Math.sin(t * 5) * 6, 26, '#ff1744', '#fff', '#fff');
+    label(g, it.name, q.x, q.y + 92, 20, '#fff', '#ff1744');
+  });
+
+  // игрок
+  g.beginPath(); g.arc(p.x, p.y, 38 + Math.sin(t * 6) * 4, 0, Math.PI * 2); g.strokeStyle = '#ffd400'; g.lineWidth = 6; g.stroke();
+  g.beginPath(); g.arc(p.x, p.y, 22, 0, Math.PI * 2); g.fillStyle = '#2979ff'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x - 7, p.y - 5, 6, 0, 7); g.arc(p.x + 7, p.y - 5, 6, 0, 7); g.fill();
+  g.fillStyle = '#12072b'; g.beginPath(); g.arc(p.x - 6, p.y - 4, 3, 0, 7); g.arc(p.x + 8, p.y - 4, 3, 0, 7); g.fill();
+  g.beginPath(); g.arc(p.x, p.y + 4, 8, 0.2, Math.PI - 0.2); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+  label(g, '👇 ЭТО ТЫ (РОМА)', p.x, p.y - 64 + Math.sin(t * 4) * 4, 18, '#2979ff', '#fff', '#fff');
+  g.restore();
+
+  // указатель к цели за краем экрана
+  const tp = tc(curItem().at);
+  const sx = (tp.x - cx) * zoom + W / 2, sy = (tp.y - cy) * zoom + H / 2, M = 90;
+  const tooLow = sy > H - 340 && H - 340 < H / 2 + 90;
+  if ((sx < M || sy < M || sx > W - M || sy > H - M) && !tooLow) {
+    const ang = Math.atan2(sy - H / 2, sx - W / 2);
+    const ex = Math.max(M, Math.min(W - M, sx)), ey = Math.max(M + 90, Math.min(H - 340, sy));
+    g.save(); g.translate(ex, ey); g.rotate(ang);
+    g.beginPath(); g.moveTo(40, 0); g.lineTo(-20, -30); g.lineTo(-20, 30); g.closePath();
+    g.fillStyle = '#ff1744'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.restore();
+    label(g, 'ЦЕЛЬ ТАМ! (по прямой, но иди по стрелочкам)', Math.max(190, Math.min(W - 190, ex - Math.cos(ang) * 80)), ey - Math.sin(ang) * 50, 14, '#fff', '#ff1744');
+  }
+}
+
+function drawMini() {
+  const W = MWpx, H = MHpx, t = now / 1000, pad = 10;
+  m.fillStyle = '#1d0d45'; m.fillRect(0, 0, W, H);
+  if (!L) return;
+  const sc = Math.min((W - pad * 2) / (GW * T), (H - pad * 2) / (GH * T));
+  const ox = (W - GW * T * sc) / 2, oy = (H - GH * T * sc) / 2;
+  m.save(); m.translate(ox, oy); m.scale(sc, sc);
+  m.fillStyle = '#2a1452'; m.fillRect(0, 0, GW * T, GH * T);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) if (grid[y][x]) { m.fillStyle = '#fff6c9'; m.fillRect(x * T - 1, y * T - 1, T + 2, T + 2); }
+  m.strokeStyle = '#ffd400'; m.lineWidth = 3 / sc; m.strokeRect(0, 0, GW * T, GH * T);
+  const k = 1 / sc, MB = [-ox / sc, (W - ox) / sc];
+
+  const pts = S.route.length > 1 ? S.route : [S.p, tc(curItem().at)];
+  polyline(m, pts); m.strokeStyle = 'rgba(255,145,0,.55)'; m.lineWidth = 16 * k; m.lineCap = 'round'; m.lineJoin = 'round'; m.stroke();
+  chevrons(m, pts, 30 * k, 14 * k, (t * 60 * k) % (30 * k), '#ff9100', 4 * k);
+
+  label(m, 'СТАРТ', P[0].x, P[0].y + 30 * k, 13 * k, '#fff', '#12072b');
+  L.bonus.forEach((b, i) => {
+    if (S.gotBonus.has(i)) return;
+    const q = tc(b.at);
+    m.beginPath(); m.arc(q.x, q.y, 13 * k, 0, 7); m.fillStyle = '#00e5ff'; m.fill(); m.lineWidth = 3 * k; m.strokeStyle = '#fff'; m.stroke();
+    emoji(m, b.emoji, q.x, q.y, 15 * k);
+  });
+  L.items.forEach((it, i) => {
+    const q = tc(it.at);
+    if (i < S.cur) { label(m, '✅ ' + it.name, q.x, q.y, 12 * k, '#00e676', '#12072b', '#12072b', MB); return; }
+    if (i > S.cur) { m.globalAlpha = .6; label(m, it.emoji + ' потом', q.x, q.y, 12 * k, '#ddd', '#555'); m.globalAlpha = 1; return; }
+    drawTarget(m, q.x, q.y, k, t, false);
+    emoji(m, it.emoji, q.x, q.y, 26 * k);
+    label(m, 'СЮДА! (' + it.name + ')', q.x, q.y - 56 * k, 18 * k, '#ff1744', '#fff', '#fff', MB);
+  });
+  const p = S.p;
+  m.beginPath(); m.arc(p.x, p.y, (20 + Math.sin(t * 6) * 3) * k, 0, 7); m.strokeStyle = '#ffd400'; m.lineWidth = 4 * k; m.stroke();
+  m.beginPath(); m.arc(p.x, p.y, 11 * k, 0, 7); m.fillStyle = '#2979ff'; m.fill(); m.lineWidth = 3 * k; m.strokeStyle = '#fff'; m.stroke();
+  label(m, '📍 ТЫ ТУТ', p.x, p.y + 40 * k, 18 * k, '#2979ff', '#fff', '#fff', MB);
+  m.restore();
+
+  m.fillStyle = 'rgba(255,255,255,.75)'; m.font = '13px "Comic Sans MS", sans-serif'; m.textAlign = 'right'; m.textBaseline = 'bottom';
+  m.fillText('Масштаб: 1 клетка = 1 клетка', W - 8, H - 4);
+  m.textAlign = 'left'; m.fillText(L.dark ? 'Карта не боится темноты 💡' : 'Север: где-то там ↑', 8, H - 4);
+}
+
+/* =================== ИНТЕРФЕЙС =================== */
+let lastHud = '';
+function updateHud() {
+  if (!L) return;
+  const it = curItem();
+  const pts = S.route;
+  let need = null;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const b = pts[i + 1];
+    if (Math.hypot(b.x - S.p.x, b.y - S.p.y) > 40) { need = dirOf(b.x - pts[i].x, b.y - pts[i].y); break; }
+  }
+  if (!need && pts.length > 1) { const b = pts[pts.length - 1]; if (Math.hypot(b.x - S.p.x, b.y - S.p.y) > 8) need = dirOf(b.x - S.p.x, b.y - S.p.y); }
+  const hud = `<div class="lvl">УРОВЕНЬ ${S.level + 1} из ${LEVELS.length}: ${L.name}</div>
+    <div>ЗАДАНИЕ ${S.cur + 1} из 3: ${L.boss && S.cur === 2 ? 'победи' : 'подбери'} ${it.emoji} ${it.name}</div>
+    <small>Там, где ОГРОМНАЯ КРАСНАЯ ТОЧКА. ${need ? 'Сейчас жми: <b>' + ARROW[need] + ' ' + NAME[need] + '</b>' : ''}</small>`;
+  if (hud !== lastHud) { $('#objective').innerHTML = hud; lastHud = hud; }
+  $('#stats').innerHTML = `⏱ ${S.time.toFixed(1)} сек · 🧱 Ударов: ${S.bumps} · 🎁 Бонусов: ${S.gotBonus.size}/${L.bonus.length} · 🎓 Сложность: РОМА`;
+  document.querySelectorAll('.pad').forEach(el => {
+    const d = el.dataset.d;
+    el.classList.toggle('on', held[d] || padHeld[d]);
+    el.classList.toggle('suggest', S.mode === 'play' && !S.autopilot && d === need);
+  });
+  const idle = (now - S.lastInput) / 1000;
+  const nag = $('#nag');
+  if (S.mode === 'play' && !S.autopilot && idle > 5 && need) {
+    nag.style.display = 'block';
+    nag.innerHTML = `РОМА? 👀 ТЫ ТУТ?<br>ЖМИ ${ARROW[need]} (${NAME[need]})<small>Это стрелка на клавиатуре. Справа снизу. Она горит зелёным внизу экрана.</small>`;
+    if (idle > 7) achieve('idle', 'Простоял 7 секунд. Думаешь? Это правильно, думать полезно.');
+    if (idle > 20) achieve('idle20', 'Простоял 20 секунд. Ты там чай пьёшь?');
+    if (!S._nagSaid) { S._nagSaid = true; say('Рома, ты тут? Жми стрелку ' + NAME[need].toLowerCase()); }
+  } else { nag.style.display = 'none'; S._nagSaid = false; }
+}
+
+/* =================== ЦИКЛ =================== */
+let last = performance.now();
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000); last = ts; now = ts;
+  update(dt);
+  drawGame(); drawMini(); updateHud();
+  requestAnimationFrame(frame);
+}
+resize();
+startLevel(0);
+if (store.get('tutorial', false)) levelMenu('С ВОЗВРАЩЕНИЕМ, РОМА! 👋'); else stepWelcome();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
